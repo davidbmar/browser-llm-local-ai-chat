@@ -1,8 +1,8 @@
-# WebGPU LLM Demo
+# Browser LLM - Local AI Chat
 
-Run large language models directly in your browser using WebGPU. No server required - everything runs locally on your device.
+Run large language models directly in your browser using WebGPU. No server required - everything runs locally on your device. 100% private.
 
-![WebGPU LLM Demo](screenshots/demo-main.png)
+![Browser LLM Local AI Chat](screenshots/demo-main.png)
 
 ## Features
 
@@ -43,8 +43,8 @@ Simply open `index.html` in a WebGPU-enabled browser (Chrome 113+, Edge 113+).
 ### Option 2: Local Server (Recommended)
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/webllm-demo.git
-cd webllm-demo
+git clone https://github.com/yourusername/browser-llm-local-ai-chat.git
+cd browser-llm-local-ai-chat
 
 # Start a local server (Python 3)
 python -m http.server 8000
@@ -60,7 +60,7 @@ open http://localhost:8000
 1. Fork this repository
 2. Go to Settings > Pages
 3. Set source to "main" branch
-4. Your demo will be live at `https://yourusername.github.io/webllm-demo`
+4. Your demo will be live at `https://yourusername.github.io/browser-llm-local-ai-chat`
 
 ## System Requirements
 
