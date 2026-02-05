@@ -1,0 +1,2001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WebGPU LLM Demo</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #1a1a2e;
+      color: #eee;
+      margin: 0;
+      padding: 20px;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    h1 {
+      color: #00d4ff;
+      margin-bottom: 5px;
+    }
+    .subtitle {
+      color: #888;
+      margin-bottom: 20px;
+    }
+    .model-select {
+      margin-bottom: 20px;
+    }
+    select, button {
+      padding: 10px 20px;
+      font-size: 16px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    select {
+      background: #2a2a4a;
+      color: #eee;
+      margin-right: 10px;
+    }
+    button {
+      background: #00d4ff;
+      color: #000;
+      font-weight: bold;
+    }
+    button:disabled {
+      background: #555;
+      color: #888;
+      cursor: not-allowed;
+    }
+    button:hover:not(:disabled) {
+      background: #00b8e6;
+    }
+    #status {
+      background: #2a2a4a;
+      padding: 15px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      font-family: monospace;
+    }
+    #status.loading {
+      border-left: 4px solid #ffaa00;
+    }
+    #status.ready {
+      border-left: 4px solid #00ff88;
+    }
+    #status.error {
+      border-left: 4px solid #ff4444;
+    }
+    .chat-container {
+      background: #2a2a4a;
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 20px;
+      min-height: 300px;
+      max-height: 500px;
+      overflow-y: auto;
+    }
+    .message {
+      margin-bottom: 15px;
+      padding: 10px 15px;
+      border-radius: 8px;
+    }
+    .message.user {
+      background: #3a3a6a;
+      margin-left: 50px;
+    }
+    .message.assistant {
+      background: #1a1a3e;
+      margin-right: 50px;
+      border-left: 3px solid #00d4ff;
+    }
+    .message-label {
+      font-size: 12px;
+      color: #888;
+      margin-bottom: 5px;
+    }
+    .message-content {
+      white-space: pre-wrap;
+      line-height: 1.5;
+    }
+    .input-area {
+      display: flex;
+      gap: 10px;
+    }
+    #prompt {
+      flex: 1;
+      padding: 15px;
+      font-size: 16px;
+      border: none;
+      border-radius: 8px;
+      background: #2a2a4a;
+      color: #eee;
+      resize: none;
+    }
+    #prompt:focus {
+      outline: 2px solid #00d4ff;
+    }
+    .stats {
+      display: flex;
+      gap: 20px;
+      margin-top: 15px;
+      font-family: monospace;
+      font-size: 14px;
+      color: #888;
+    }
+    .stat {
+      background: #2a2a4a;
+      padding: 8px 15px;
+      border-radius: 6px;
+    }
+    .stat-value {
+      color: #00d4ff;
+      font-weight: bold;
+    }
+    .model-info {
+      font-size: 13px;
+      color: #666;
+      margin-top: 5px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+    .header-left {
+      flex: 1;
+    }
+    .settings-toggle {
+      background: #2a2a4a;
+      border: 1px solid #3a3a6a;
+      color: #00d4ff;
+      padding: 8px 12px;
+      font-size: 14px;
+      cursor: pointer;
+      border-radius: 6px;
+    }
+    .settings-toggle:hover {
+      background: #3a3a6a;
+    }
+    .settings-panel {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 90%;
+      max-width: 400px;
+      max-height: 85vh;
+      background: #1e1e3a;
+      border: 1px solid #3a3a6a;
+      border-radius: 10px;
+      padding: 0;
+      z-index: 1000;
+      display: none;
+      overflow: hidden;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.6);
+    }
+    .settings-panel.open {
+      display: block;
+    }
+    .settings-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 15px;
+      background: #2a2a4a;
+      border-bottom: 1px solid #3a3a6a;
+    }
+    .settings-header h3 {
+      margin: 0;
+      color: #00d4ff;
+      font-size: 14px;
+    }
+    .settings-close {
+      background: none;
+      border: none;
+      color: #888;
+      font-size: 20px;
+      cursor: pointer;
+      padding: 0;
+      line-height: 1;
+    }
+    .settings-close:hover {
+      color: #fff;
+    }
+    .settings-content {
+      padding: 15px;
+      overflow-y: auto;
+      max-height: calc(85vh - 60px);
+    }
+    .settings-section {
+      margin-bottom: 20px;
+    }
+    .settings-section:last-child {
+      margin-bottom: 0;
+    }
+    .settings-section h4 {
+      margin: 0 0 10px 0;
+      color: #aaa;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .settings-section label {
+      display: block;
+      margin-bottom: 5px;
+      color: #ccc;
+      font-size: 13px;
+    }
+    .settings-section textarea,
+    .settings-section input[type="number"],
+    .settings-section input[type="range"],
+    .settings-section select {
+      width: 100%;
+      padding: 8px 10px;
+      background: #2a2a4a;
+      border: 1px solid #3a3a6a;
+      border-radius: 4px;
+      color: #eee;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    .settings-section textarea {
+      resize: vertical;
+      min-height: 80px;
+    }
+    .settings-section textarea:focus,
+    .settings-section input:focus,
+    .settings-section select:focus {
+      outline: none;
+      border-color: #00d4ff;
+    }
+    .range-container {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .range-container input[type="range"] {
+      flex: 1;
+      padding: 0;
+    }
+    .range-value {
+      min-width: 40px;
+      text-align: right;
+      color: #00d4ff;
+      font-family: monospace;
+      font-size: 13px;
+    }
+    .settings-row {
+      margin-bottom: 12px;
+    }
+    .settings-row:last-child {
+      margin-bottom: 0;
+    }
+    .memory-stats {
+      background: #2a2a4a;
+      padding: 10px;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 12px;
+      margin-bottom: 10px;
+    }
+    .memory-stats div {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+    .memory-stats div:last-child {
+      margin-bottom: 0;
+    }
+    .memory-stats .label {
+      color: #888;
+    }
+    .memory-stats .value {
+      color: #00d4ff;
+    }
+    .btn-small {
+      padding: 6px 12px;
+      font-size: 12px;
+      background: #3a3a6a;
+      color: #eee;
+    }
+    .btn-small:hover:not(:disabled) {
+      background: #4a4a8a;
+    }
+    .btn-danger {
+      background: #ff6b6b;
+      color: #000;
+    }
+    .btn-danger:hover:not(:disabled) {
+      background: #ff5252;
+    }
+    .preset-buttons {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .preset-btn {
+      padding: 4px 8px;
+      font-size: 11px;
+      background: #3a3a6a;
+      color: #ccc;
+      border-radius: 4px;
+    }
+    .preset-btn:hover:not(:disabled) {
+      background: #4a4a8a;
+      color: #fff;
+    }
+    /* Model Chooser Styles */
+    .model-chooser {
+      background: #2a2a4a;
+      border-radius: 10px;
+      padding: 15px;
+      margin-bottom: 20px;
+    }
+    .model-chooser-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+    }
+    .model-chooser-header h3 {
+      margin: 0;
+      color: #00d4ff;
+      font-size: 16px;
+    }
+    .model-filters {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .filter-btn {
+      padding: 6px 12px;
+      font-size: 12px;
+      background: #1a1a3e;
+      color: #888;
+      border: 1px solid #3a3a6a;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .filter-btn:hover {
+      background: #3a3a6a;
+      color: #eee;
+    }
+    .filter-btn.active {
+      background: #00d4ff;
+      color: #000;
+      border-color: #00d4ff;
+    }
+    .model-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 12px;
+      max-height: 400px;
+      overflow-y: auto;
+      padding-right: 5px;
+    }
+    .model-card {
+      background: #1a1a3e;
+      border: 2px solid #3a3a6a;
+      border-radius: 8px;
+      padding: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .model-card:hover {
+      border-color: #00d4ff;
+      background: #252550;
+    }
+    .model-card.selected {
+      border-color: #00d4ff;
+      background: #1a2a4a;
+      box-shadow: 0 0 10px rgba(0, 212, 255, 0.3);
+    }
+    .model-card.hidden {
+      display: none;
+    }
+    .model-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 8px;
+    }
+    .model-name {
+      font-weight: bold;
+      color: #fff;
+      font-size: 14px;
+    }
+    .model-size {
+      font-size: 11px;
+      color: #00d4ff;
+      background: #1a1a3e;
+      padding: 2px 8px;
+      border-radius: 10px;
+      white-space: nowrap;
+    }
+    .model-description {
+      font-size: 12px;
+      color: #aaa;
+      margin-bottom: 10px;
+      line-height: 1.4;
+    }
+    .model-tags {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .model-tag {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 500;
+    }
+    .tag-fast { background: #2d5a2d; color: #7dff7d; }
+    .tag-balanced { background: #5a5a2d; color: #ffff7d; }
+    .tag-smart { background: #5a2d5a; color: #ff7dff; }
+    .tag-code { background: #2d4a5a; color: #7ddfff; }
+    .tag-reasoning { background: #5a3d2d; color: #ffaf7d; }
+    .tag-mobile { background: #2d5a5a; color: #7dffff; }
+    .tag-new { background: #5a2d3d; color: #ff7d9f; }
+    .model-stats {
+      display: flex;
+      gap: 15px;
+      margin-top: 8px;
+      font-size: 11px;
+      color: #666;
+    }
+    .model-stat {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .model-stat-icon {
+      font-size: 12px;
+    }
+    .load-selected-btn {
+      margin-top: 15px;
+      width: 100%;
+      padding: 12px;
+      font-size: 16px;
+    }
+    .selected-model-display {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #1a1a3e;
+      padding: 10px 15px;
+      border-radius: 6px;
+      margin-top: 10px;
+    }
+    .selected-model-name {
+      color: #00d4ff;
+      font-weight: bold;
+    }
+    .no-model-selected {
+      color: #666;
+      font-style: italic;
+    }
+    /* System Compatibility Panel Styles */
+    .compat-panel {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 90%;
+      max-width: 400px;
+      max-height: 85vh;
+      background: #1e1e3a;
+      border: 1px solid #3a3a6a;
+      border-radius: 10px;
+      padding: 0;
+      z-index: 1000;
+      display: none;
+      overflow: hidden;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.6);
+    }
+    .compat-panel.open {
+      display: block;
+    }
+    .compat-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 15px;
+      background: #2a2a4a;
+      border-bottom: 1px solid #3a3a6a;
+    }
+    .compat-header h3 {
+      margin: 0;
+      color: #00d4ff;
+      font-size: 14px;
+    }
+    .compat-close {
+      background: none;
+      border: none;
+      color: #888;
+      font-size: 20px;
+      cursor: pointer;
+      padding: 0;
+      line-height: 1;
+    }
+    .compat-close:hover {
+      color: #fff;
+    }
+    .compat-content {
+      padding: 15px;
+      overflow-y: auto;
+      max-height: calc(85vh - 60px);
+    }
+    .compat-status {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      background: #2a2a4a;
+      border-radius: 8px;
+      margin-bottom: 15px;
+    }
+    .compat-light {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .compat-light.green {
+      background: #00ff88;
+      box-shadow: 0 0 10px rgba(0, 255, 136, 0.5);
+    }
+    .compat-light.yellow {
+      background: #ffaa00;
+      box-shadow: 0 0 10px rgba(255, 170, 0, 0.5);
+    }
+    .compat-light.red {
+      background: #ff4444;
+      box-shadow: 0 0 10px rgba(255, 68, 68, 0.5);
+    }
+    .compat-status-text {
+      font-weight: bold;
+      font-size: 14px;
+    }
+    .compat-status-text.green { color: #00ff88; }
+    .compat-status-text.yellow { color: #ffaa00; }
+    .compat-status-text.red { color: #ff4444; }
+    .compat-section {
+      margin-bottom: 15px;
+    }
+    .compat-section h4 {
+      margin: 0 0 10px 0;
+      color: #aaa;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .compat-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      background: #2a2a4a;
+      border-radius: 4px;
+      margin-bottom: 6px;
+      font-size: 13px;
+    }
+    .compat-item:last-child {
+      margin-bottom: 0;
+    }
+    .compat-item-label {
+      color: #aaa;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .compat-item-icon {
+      font-size: 14px;
+    }
+    .compat-item-value {
+      color: #00d4ff;
+      font-weight: 500;
+      text-align: right;
+      max-width: 180px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .compat-item-value.success { color: #00ff88; }
+    .compat-item-value.warning { color: #ffaa00; }
+    .compat-item-value.error { color: #ff4444; }
+    .compat-recommendation {
+      background: #1a2a4a;
+      border: 1px solid #3a5a7a;
+      border-radius: 6px;
+      padding: 12px;
+      margin-top: 10px;
+    }
+    .compat-recommendation h5 {
+      margin: 0 0 8px 0;
+      color: #00d4ff;
+      font-size: 12px;
+    }
+    .compat-recommendation p {
+      margin: 0 0 8px 0;
+      color: #aaa;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .compat-recommendation p:last-child {
+      margin-bottom: 0;
+    }
+    .compat-model-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 8px;
+    }
+    .compat-model-chip {
+      font-size: 11px;
+      padding: 3px 8px;
+      background: #2a2a4a;
+      border-radius: 10px;
+      color: #00d4ff;
+    }
+    .compat-requirements {
+      margin-top: 10px;
+    }
+    .compat-requirements-toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: none;
+      border: none;
+      color: #888;
+      font-size: 12px;
+      cursor: pointer;
+      padding: 8px 0;
+      width: 100%;
+      text-align: left;
+    }
+    .compat-requirements-toggle:hover {
+      color: #aaa;
+    }
+    .compat-requirements-content {
+      display: none;
+      background: #2a2a4a;
+      border-radius: 6px;
+      padding: 12px;
+      font-size: 12px;
+      color: #aaa;
+      line-height: 1.5;
+    }
+    .compat-requirements-content.open {
+      display: block;
+    }
+    .compat-requirements-content ul {
+      margin: 8px 0 0 0;
+      padding-left: 20px;
+    }
+    .compat-requirements-content li {
+      margin-bottom: 4px;
+    }
+    .header-buttons {
+      display: flex;
+      gap: 8px;
+    }
+    /* Model card VRAM warning styles */
+    .model-card.vram-warning {
+      opacity: 0.6;
+    }
+    .model-card.vram-warning::after {
+      content: '⚠️ May exceed VRAM';
+      display: block;
+      font-size: 10px;
+      color: #ffaa00;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid #3a3a6a;
+    }
+    /* Model Chooser Panel (centered on screen) */
+    .model-panel {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 90%;
+      max-width: 800px;
+      max-height: 85vh;
+      background: #1e1e3a;
+      border: 1px solid #3a3a6a;
+      border-radius: 10px;
+      padding: 0;
+      z-index: 1000;
+      display: none;
+      overflow: hidden;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.6);
+    }
+    .model-panel.open {
+      display: block;
+    }
+    .model-panel-backdrop {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.6);
+      z-index: 999;
+      display: none;
+    }
+    .model-panel-backdrop.open {
+      display: block;
+    }
+    .model-panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 15px;
+      background: #2a2a4a;
+      border-bottom: 1px solid #3a3a6a;
+    }
+    .model-panel-header h3 {
+      margin: 0;
+      color: #00d4ff;
+      font-size: 14px;
+    }
+    .model-panel-close {
+      background: none;
+      border: none;
+      color: #888;
+      font-size: 20px;
+      cursor: pointer;
+      padding: 0;
+      line-height: 1;
+    }
+    .model-panel-close:hover {
+      color: #fff;
+    }
+    .model-panel-content {
+      padding: 15px;
+      overflow-y: auto;
+      max-height: calc(85vh - 60px);
+    }
+    .model-panel .model-grid {
+      max-height: calc(85vh - 220px);
+    }
+    /* Compact model bar on main page */
+    .model-bar {
+      background: #2a2a4a;
+      border-radius: 8px;
+      padding: 12px 15px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+    }
+    .model-bar-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+      min-width: 0;
+    }
+    .model-bar-icon {
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+    .model-bar-details {
+      min-width: 0;
+    }
+    .model-bar-name {
+      color: #00d4ff;
+      font-weight: bold;
+      font-size: 14px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .model-bar-status {
+      color: #888;
+      font-size: 12px;
+    }
+    .model-bar-status.loaded {
+      color: #00ff88;
+    }
+    .model-bar-actions {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .model-bar-btn {
+      padding: 8px 16px;
+      font-size: 13px;
+      border-radius: 6px;
+      cursor: pointer;
+      border: none;
+      font-weight: bold;
+    }
+    .model-bar-btn.primary {
+      background: #00d4ff;
+      color: #000;
+    }
+    .model-bar-btn.primary:hover:not(:disabled) {
+      background: #00b8e6;
+    }
+    .model-bar-btn.secondary {
+      background: #3a3a6a;
+      color: #eee;
+    }
+    .model-bar-btn.secondary:hover:not(:disabled) {
+      background: #4a4a8a;
+    }
+    .model-bar-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+  <!-- Modal Backdrop -->
+  <div class="model-panel-backdrop" id="modalBackdrop" onclick="closeAllPanels()"></div>
+
+  <!-- Model Chooser Panel -->
+  <div class="model-panel" id="modelPanel">
+    <div class="model-panel-header">
+      <h3>Choose a Model</h3>
+      <button class="model-panel-close" onclick="toggleModelPanel()">&times;</button>
+    </div>
+    <div class="model-panel-content">
+      <div class="model-filters" style="margin-bottom: 15px;">
+        <button class="filter-btn active" data-filter="all" onclick="filterModels('all')">All</button>
+        <button class="filter-btn" data-filter="fast" onclick="filterModels('fast')">Fast</button>
+        <button class="filter-btn" data-filter="smart" onclick="filterModels('smart')">Smart</button>
+        <button class="filter-btn" data-filter="code" onclick="filterModels('code')">Code</button>
+        <button class="filter-btn" data-filter="reasoning" onclick="filterModels('reasoning')">Reasoning</button>
+        <button class="filter-btn" data-filter="mobile" onclick="filterModels('mobile')">Mobile</button>
+      </div>
+
+      <div class="model-grid" id="modelGrid">
+        <!-- Tiny Models - Mobile Friendly -->
+        <div class="model-card" data-model="SmolLM2-135M-Instruct-q4f16_1-MLC" data-tags="fast,mobile" onclick="selectModel(this)">
+          <div class="model-card-header">
+            <span class="model-name">SmolLM2-135M</span>
+            <span class="model-size">~80MB</span>
+          </div>
+          <div class="model-description">Tiniest model. Lightning fast but limited capability.</div>
+          <div class="model-tags">
+            <span class="model-tag tag-fast">Fast</span>
+            <span class="model-tag tag-mobile">Mobile</span>
+          </div>
+        </div>
+
+        <div class="model-card" data-model="SmolLM2-360M-Instruct-q4f16_1-MLC" data-tags="fast,mobile" onclick="selectModel(this)">
+          <div class="model-card-header">
+            <span class="model-name">SmolLM2-360M</span>
+            <span class="model-size">~200MB</span>
+          </div>
+          <div class="model-description">Very small and fast. Good for simple Q&A.</div>
+          <div class="model-tags">
+            <span class="model-tag tag-fast">Fast</span>
+            <span class="model-tag tag-mobile">Mobile</span>
+          </div>
+        </div>
+
+        <div class="model-card" data-model="Qwen3-0.6B-q4f16_1-MLC" data-tags="fast,mobile,new" onclick="selectModel(this)">
+          <div class="model-card-header">
+            <span class="model-name">Qwen3-0.6B</span>
+            <span class="model-size">~400MB</span>
+          </div>
+          <div class="model-description">Latest Qwen3 tiny model. Better reasoning.</div>
+          <div class="model-tags">
+            <span class="model-tag tag-fast">Fast</span>
+            <span class="model-tag tag-mobile">Mobile</span>
+            <span class="model-tag tag-new">New</span>
+          </div>
+        </div>
+
+        <!-- Small Models - Balanced -->
+        <div class="model-card" data-model="Llama-3.2-1B-Instruct-q4f16_1-MLC" data-tags="fast,balanced,mobile" onclick="selectModel(this)">
+          <div class="model-card-header">
+            <span class="model-name">Llama-3.2-1B</span>
+            <span class="model-size">~600MB</span>
+          </div>
+          <div class="model-description">Meta's compact model. Great balance of speed and capability.</div>
+          <div class="model-tags">
+            <span class="model-tag tag-balanced">Balanced</span>
+            <span class="model-tag tag-mobile">Mobile</span>
+          </div>
+        </div>
+
+        <div class="model-card" data-model="Qwen2.5-1.5B-Instruct-q4f16_1-MLC" data-tags="balanced" onclick="selectModel(this)">
+          <div class="model-card-header">
+            <span class="model-name">Qwen2.5-1.5B</span>
+            <span class="model-size">~900MB</span>
+          </div>
+          <div class="model-description">Alibaba's efficient model. Strong multilingual support.</div>
+          <div class="model-tags">
+            <span class="model-tag tag-balanced">Balanced</span>
+          </div>
+        </div>
+
+        <div class="model-card" data-model="Qwen3-1.7B-q4f16_1-MLC" data-tags="balanced,new" onclick="selectModel(this)">
+          <div class="model-card-header">
+            <span class="model-name">Qwen3-1.7B</span>
+            <span class="model-size">~1GB</span>
+          </div>
+          <div class="model-description">Latest Qwen3. Improved instruction following.</div>
+          <div class="model-tags">
+            <span class="model-tag tag-balanced">Balanced</span>
+            <span class="model-tag tag-new">New</span>
+          </div>
+        </div>
+
+        <div class="model-card" data-model="SmolLM2-1.7B-Instruct-q4f16_1-MLC" data-tags="balanced" onclick="selectModel(this)">
+          <div class="model-card-header">
+            <span class="model-name">SmolLM2-1.7B</span>
+            <span class="model-size">~1GB</span>
+          </div>
+          <div class="model-description">Largest SmolLM. Punches above its weight.</div>
+          <div class="model-tags">
+            <span class="model-tag tag-balanced">Balanced</span>
+          </div>
+        </div>
+
+        <div class="model-card" data-model="gemma-2-2b-it-q4f16_1-MLC" data-tags="balanced,smart" onclick="selectModel(this)">
+          <div class="model-card-header">
+            <span class="model-name">Gemma-2-2B</span>
+            <span class="model-size">~1.2GB</span>
+          </div>
+          <div class="model-description">Google's efficient model. Excellent at instructions.</div>
+          <div class="model-tags">
+            <span class="model-tag tag-balanced">Balanced</span>
+            <span class="model-tag tag-smart">Smart</span>
+          </div>
+        </div>
+
+        <!-- Medium Models - High Quality -->
+        <div class="model-card" data-model="Llama-3.2-3B-Instruct-q4f16_1-MLC" data-tags="smart" onclick="selectModel(this)">
+          <div class="model-card-header">
+            <span class="model-name">Llama-3.2-3B</span>
+            <span class="model-size">~1.8GB</span>
+          </div>
+          <div class="model-description">Meta's capable mid-size model. Strong general performance.</div>
+          <div class="model-tags">
+            <span class="model-tag tag-smart">Smart</span>
+          </div>
+        </div>
+
+        <div class="model-card selected" data-model="Phi-3.5-mini-instruct-q4f16_1-MLC" data-tags="smart" onclick="selectModel(this)">
+          <div class="model-card-header">
+            <span class="model-name">Phi-3.5-mini</span>
+            <span class="model-size">~2.2GB</span>
+          </div>
+          <div class="model-description">Microsoft's star performer. Exceptional reasoning. Best value.</div>
+          <div class="model-tags">
+            <span class="model-tag tag-smart">Smart</span>
+          </div>
+        </div>
+
+        <div class="model-card" data-model="Qwen3-4B-q4f16_1-MLC" data-tags="smart,new" onclick="selectModel(this)">
+          <div class="model-card-header">
+            <span class="model-name">Qwen3-4B</span>
+            <span class="model-size">~2.5GB</span>
+          </div>
+          <div class="model-description">Latest Qwen3 medium model. Great at complex tasks.</div>
+          <div class="model-tags">
+            <span class="model-tag tag-smart">Smart</span>
+            <span class="model-tag tag-new">New</span>
+          </div>
+        </div>
+
+        <!-- Large Models - Best Quality -->
+        <div class="model-card" data-model="Qwen2.5-7B-Instruct-q4f16_1-MLC" data-tags="smart" onclick="selectModel(this)">
+          <div class="model-card-header">
+            <span class="model-name">Qwen2.5-7B</span>
+            <span class="model-size">~4.5GB</span>
+          </div>
+          <div class="model-description">Powerful 7B model. Excellent reasoning and writing.</div>
+          <div class="model-tags">
+            <span class="model-tag tag-smart">Smart</span>
+          </div>
+        </div>
+
+        <div class="model-card" data-model="Qwen3-8B-q4f16_1-MLC" data-tags="smart,new" onclick="selectModel(this)">
+          <div class="model-card-header">
+            <span class="model-name">Qwen3-8B</span>
+            <span class="model-size">~5GB</span>
+          </div>
+          <div class="model-description">Latest flagship Qwen3. Top-tier reasoning.</div>
+          <div class="model-tags">
+            <span class="model-tag tag-smart">Smart</span>
+            <span class="model-tag tag-new">New</span>
+          </div>
+        </div>
+
+        <div class="model-card" data-model="Llama-3.1-8B-Instruct-q4f16_1-MLC" data-tags="smart" onclick="selectModel(this)">
+          <div class="model-card-header">
+            <span class="model-name">Llama-3.1-8B</span>
+            <span class="model-size">~5GB</span>
+          </div>
+          <div class="model-description">Meta's flagship open model. Industry-leading performance.</div>
+          <div class="model-tags">
+            <span class="model-tag tag-smart">Smart</span>
+          </div>
+        </div>
+
+        <div class="model-card" data-model="gemma-2-9b-it-q4f16_1-MLC" data-tags="smart" onclick="selectModel(this)">
+          <div class="model-card-header">
+            <span class="model-name">Gemma-2-9B</span>
+            <span class="model-size">~5.5GB</span>
+          </div>
+          <div class="model-description">Google's largest browser model. Exceptional creativity.</div>
+          <div class="model-tags">
+            <span class="model-tag tag-smart">Smart</span>
+          </div>
+        </div>
+
+        <!-- Reasoning Models -->
+        <div class="model-card" data-model="DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC" data-tags="reasoning,smart" onclick="selectModel(this)">
+          <div class="model-card-header">
+            <span class="model-name">DeepSeek-R1-Qwen-7B</span>
+            <span class="model-size">~4.5GB</span>
+          </div>
+          <div class="model-description">Reasoning specialist. Shows step-by-step thinking.</div>
+          <div class="model-tags">
+            <span class="model-tag tag-reasoning">Reasoning</span>
+            <span class="model-tag tag-smart">Smart</span>
+          </div>
+        </div>
+
+        <div class="model-card" data-model="DeepSeek-R1-Distill-Llama-8B-q4f16_1-MLC" data-tags="reasoning,smart" onclick="selectModel(this)">
+          <div class="model-card-header">
+            <span class="model-name">DeepSeek-R1-Llama-8B</span>
+            <span class="model-size">~5GB</span>
+          </div>
+          <div class="model-description">Llama-based reasoning model. Great at complex problems.</div>
+          <div class="model-tags">
+            <span class="model-tag tag-reasoning">Reasoning</span>
+            <span class="model-tag tag-smart">Smart</span>
+          </div>
+        </div>
+
+        <!-- Coding Models -->
+        <div class="model-card" data-model="Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC" data-tags="code,fast" onclick="selectModel(this)">
+          <div class="model-card-header">
+            <span class="model-name">Qwen2.5-Coder-1.5B</span>
+            <span class="model-size">~900MB</span>
+          </div>
+          <div class="model-description">Fast coding assistant. Great for completions.</div>
+          <div class="model-tags">
+            <span class="model-tag tag-code">Code</span>
+            <span class="model-tag tag-fast">Fast</span>
+          </div>
+        </div>
+
+        <div class="model-card" data-model="Qwen2.5-Coder-7B-Instruct-q4f16_1-MLC" data-tags="code,smart" onclick="selectModel(this)">
+          <div class="model-card-header">
+            <span class="model-name">Qwen2.5-Coder-7B</span>
+            <span class="model-size">~4.5GB</span>
+          </div>
+          <div class="model-description">Professional coding model. Complex algorithms and debugging.</div>
+          <div class="model-tags">
+            <span class="model-tag tag-code">Code</span>
+            <span class="model-tag tag-smart">Smart</span>
+          </div>
+        </div>
+
+        <!-- Hermes Models -->
+        <div class="model-card" data-model="Hermes-3-Llama-3.1-8B-q4f16_1-MLC" data-tags="smart" onclick="selectModel(this)">
+          <div class="model-card-header">
+            <span class="model-name">Hermes-3-Llama-8B</span>
+            <span class="model-size">~5GB</span>
+          </div>
+          <div class="model-description">Fine-tuned for helpful conversations.</div>
+          <div class="model-tags">
+            <span class="model-tag tag-smart">Smart</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="selected-model-display" style="margin-top: 15px;">
+        <span id="selectedModelName" class="selected-model-name">Phi-3.5-mini</span>
+        <span id="selectedModelSize" style="color: #888;">~2.2GB</span>
+      </div>
+
+      <button id="loadBtnPanel" class="load-selected-btn" onclick="loadModel()" style="margin-top: 10px;">Load Selected Model</button>
+    </div>
+  </div>
+
+  <!-- System Compatibility Panel -->
+  <div class="compat-panel" id="compatPanel">
+    <div class="compat-header">
+      <h3>System Compatibility</h3>
+      <button class="compat-close" onclick="toggleCompatPanel()">&times;</button>
+    </div>
+    <div class="compat-content">
+      <!-- Status Section -->
+      <div class="compat-status">
+        <div class="compat-light" id="compatLight"></div>
+        <span class="compat-status-text" id="compatStatusText">Checking...</span>
+      </div>
+
+      <!-- Hardware Checks Section -->
+      <div class="compat-section">
+        <h4>Hardware Information</h4>
+        <div class="compat-item">
+          <span class="compat-item-label"><span class="compat-item-icon">🌐</span> WebGPU Support</span>
+          <span class="compat-item-value" id="compatWebGPU">Checking...</span>
+        </div>
+        <div class="compat-item">
+          <span class="compat-item-label"><span class="compat-item-icon">🎮</span> GPU Adapter</span>
+          <span class="compat-item-value" id="compatGPU">Checking...</span>
+        </div>
+        <div class="compat-item">
+          <span class="compat-item-label"><span class="compat-item-icon">💾</span> Est. VRAM</span>
+          <span class="compat-item-value" id="compatVRAM">Checking...</span>
+        </div>
+        <div class="compat-item">
+          <span class="compat-item-label"><span class="compat-item-icon">🧠</span> Device Memory</span>
+          <span class="compat-item-value" id="compatRAM">Checking...</span>
+        </div>
+        <div class="compat-item">
+          <span class="compat-item-label"><span class="compat-item-icon">💻</span> Platform</span>
+          <span class="compat-item-value" id="compatPlatform">Checking...</span>
+        </div>
+      </div>
+
+      <!-- Recommendations Section -->
+      <div class="compat-section">
+        <h4>Recommendations</h4>
+        <div class="compat-recommendation">
+          <h5>Max Recommended Model Size</h5>
+          <p id="compatMaxSize">Calculating...</p>
+          <h5>Suggested Models</h5>
+          <div class="compat-model-list" id="compatModels">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Requirements Info (Collapsible) -->
+      <div class="compat-requirements">
+        <button class="compat-requirements-toggle" onclick="toggleRequirements()">
+          <span id="reqToggleIcon">▶</span> Requirements & Troubleshooting
+        </button>
+        <div class="compat-requirements-content" id="reqContent">
+          <strong>Minimum Requirements:</strong>
+          <ul>
+            <li>Chrome 113+, Edge 113+, or compatible browser</li>
+            <li>WebGPU-enabled GPU (most modern GPUs)</li>
+            <li>2GB+ GPU memory for small models</li>
+            <li>4GB+ GPU memory for medium models</li>
+            <li>8GB+ GPU memory for large models</li>
+          </ul>
+          <strong>Troubleshooting:</strong>
+          <ul>
+            <li>Enable "Use hardware acceleration" in browser settings</li>
+            <li>Update GPU drivers to latest version</li>
+            <li>Try Chrome Canary for latest WebGPU support</li>
+            <li>Close GPU-intensive applications</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Panel -->
+  <div class="settings-panel" id="settingsPanel">
+    <div class="settings-header">
+      <h3>Settings</h3>
+      <button class="settings-close" onclick="toggleSettings()">&times;</button>
+    </div>
+    <div class="settings-content">
+      <!-- System Prompt Section -->
+      <div class="settings-section">
+        <h4>System Prompt</h4>
+        <textarea id="systemPromptInput" placeholder="Enter system prompt...">You are a helpful assistant. Be concise and informative.</textarea>
+        <div class="preset-buttons">
+          <button class="preset-btn" onclick="setSystemPreset('helpful')">Helpful</button>
+          <button class="preset-btn" onclick="setSystemPreset('creative')">Creative</button>
+          <button class="preset-btn" onclick="setSystemPreset('coder')">Coder</button>
+          <button class="preset-btn" onclick="setSystemPreset('concise')">Concise</button>
+        </div>
+      </div>
+
+      <!-- Memory Section -->
+      <div class="settings-section">
+        <h4>Memory / Context</h4>
+        <div class="memory-stats">
+          <div>
+            <span class="label">Messages in context:</span>
+            <span class="value" id="memoryMessageCount">0</span>
+          </div>
+          <div>
+            <span class="label">Est. tokens:</span>
+            <span class="value" id="memoryTokenEstimate">~0</span>
+          </div>
+        </div>
+        <div class="settings-row">
+          <label>Max History Messages</label>
+          <div class="range-container">
+            <input type="range" id="maxHistorySlider" min="2" max="50" value="20" oninput="updateMaxHistory()">
+            <span class="range-value" id="maxHistoryValue">20</span>
+          </div>
+        </div>
+        <div class="settings-row">
+          <button class="btn-small btn-danger" onclick="clearChat()" style="width: 100%;">Clear Conversation History</button>
+        </div>
+      </div>
+
+      <!-- Generation Settings Section -->
+      <div class="settings-section">
+        <h4>Generation</h4>
+        <div class="settings-row">
+          <label>Temperature</label>
+          <div class="range-container">
+            <input type="range" id="temperatureSlider" min="0" max="2" step="0.1" value="0.7" oninput="updateTemperature()">
+            <span class="range-value" id="temperatureValue">0.7</span>
+          </div>
+        </div>
+        <div class="settings-row">
+          <label>Max Tokens</label>
+          <div class="range-container">
+            <input type="range" id="maxTokensSlider" min="64" max="2048" step="64" value="512" oninput="updateMaxTokens()">
+            <span class="range-value" id="maxTokensValue">512</span>
+          </div>
+        </div>
+        <div class="settings-row">
+          <label>Top P</label>
+          <div class="range-container">
+            <input type="range" id="topPSlider" min="0" max="1" step="0.05" value="0.95" oninput="updateTopP()">
+            <span class="range-value" id="topPValue">0.95</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="header">
+      <div class="header-left">
+        <h1>WebGPU LLM Demo</h1>
+        <p class="subtitle">Run LLMs directly in your browser using your GPU</p>
+      </div>
+      <div class="header-buttons">
+        <button class="settings-toggle" onclick="toggleModelPanel()">Models</button>
+        <button class="settings-toggle" onclick="toggleCompatPanel()">System Info</button>
+        <button class="settings-toggle" onclick="toggleSettings()">Settings</button>
+      </div>
+    </div>
+
+    <!-- Compact Model Bar -->
+    <div class="model-bar">
+      <div class="model-bar-info">
+        <span class="model-bar-icon">🤖</span>
+        <div class="model-bar-details">
+          <div class="model-bar-name" id="modelBarName">Phi-3.5-mini</div>
+          <div class="model-bar-status" id="modelBarStatus">Not loaded - Click "Load" to start</div>
+        </div>
+      </div>
+      <div class="model-bar-actions">
+        <button class="model-bar-btn secondary" onclick="toggleModelPanel()">Change</button>
+        <button class="model-bar-btn primary" id="loadBtn" onclick="loadModel()">Load</button>
+      </div>
+    </div>
+    <div class="model-info" id="modelInfo" style="text-align: center; color: #666; font-size: 12px; margin-top: -15px; margin-bottom: 15px;">First load downloads model weights to browser cache</div>
+
+    <div id="status">WebGPU Status: Checking...</div>
+
+    <div class="chat-container" id="chatContainer">
+      <div class="message assistant">
+        <div class="message-label">Assistant</div>
+        <div class="message-content">Load a model to start chatting. Smaller models are faster but less capable.</div>
+      </div>
+    </div>
+
+    <div class="input-area">
+      <textarea id="prompt" rows="2" placeholder="Type your message..." disabled></textarea>
+      <button id="sendBtn" onclick="generate()" disabled>Send</button>
+      <button id="clearBtn" onclick="clearChat()" disabled style="background: #ff6b6b;">Clear Chat</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat">Prefill: <span class="stat-value" id="prefillSpeed">-</span> tok/s</div>
+      <div class="stat">Decode: <span class="stat-value" id="decodeSpeed">-</span> tok/s</div>
+      <div class="stat">Tokens: <span class="stat-value" id="tokenCount">-</span></div>
+      <div class="stat">VRAM: <span class="stat-value" id="vramUsage">-</span></div>
+      <div class="stat">Context: <span class="stat-value" id="contextCount">0</span> messages</div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as webllm from 'https://esm.run/@mlc-ai/web-llm';
+
+    let engine = null;
+    let isGenerating = false;
+    let conversationHistory = [];
+
+    // Configurable settings
+    let settings = {
+      systemPrompt: "You are a helpful assistant. Be concise and informative.",
+      maxHistory: 20,
+      temperature: 0.7,
+      maxTokens: 512,
+      topP: 0.95
+    };
+
+    // System prompt presets
+    const systemPresets = {
+      helpful: "You are a helpful assistant. Be concise and informative.",
+      creative: "You are a creative assistant. Think outside the box, be imaginative, and explore unconventional ideas.",
+      coder: "You are an expert programmer. Write clean, efficient code with clear explanations. Always consider edge cases and best practices.",
+      concise: "You are a concise assistant. Give brief, direct answers. No fluff or unnecessary explanation."
+    };
+
+    // Selected model
+    let selectedModelId = 'Phi-3.5-mini-instruct-q4f16_1-MLC';
+
+    // Compatibility data
+    let compatData = {
+      webgpuSupported: false,
+      gpuName: 'Unknown',
+      estimatedVRAM: 0,
+      deviceMemory: 0,
+      platform: 'Unknown',
+      status: 'checking' // 'ready', 'limited', 'unsupported'
+    };
+
+    // Model VRAM requirements (approximate, in GB)
+    const modelVRAMRequirements = {
+      'SmolLM2-135M-Instruct-q4f16_1-MLC': 0.3,
+      'SmolLM2-360M-Instruct-q4f16_1-MLC': 0.5,
+      'Qwen3-0.6B-q4f16_1-MLC': 0.6,
+      'Llama-3.2-1B-Instruct-q4f16_1-MLC': 0.8,
+      'Qwen2.5-1.5B-Instruct-q4f16_1-MLC': 1.0,
+      'Qwen3-1.7B-q4f16_1-MLC': 1.2,
+      'SmolLM2-1.7B-Instruct-q4f16_1-MLC': 1.2,
+      'gemma-2-2b-it-q4f16_1-MLC': 1.4,
+      'Llama-3.2-3B-Instruct-q4f16_1-MLC': 2.0,
+      'Phi-3.5-mini-instruct-q4f16_1-MLC': 2.5,
+      'Qwen3-4B-q4f16_1-MLC': 2.8,
+      'Qwen2.5-7B-Instruct-q4f16_1-MLC': 4.5,
+      'Qwen3-8B-q4f16_1-MLC': 5.0,
+      'Llama-3.1-8B-Instruct-q4f16_1-MLC': 5.0,
+      'gemma-2-9b-it-q4f16_1-MLC': 5.5,
+      'DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC': 4.5,
+      'DeepSeek-R1-Distill-Llama-8B-q4f16_1-MLC': 5.0,
+      'Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC': 1.0,
+      'Qwen2.5-Coder-7B-Instruct-q4f16_1-MLC': 4.5,
+      'Hermes-3-Llama-3.1-8B-q4f16_1-MLC': 5.0
+    };
+
+    // Model selection
+    window.selectModel = function(card) {
+      // Remove selection from all cards
+      document.querySelectorAll('.model-card').forEach(c => c.classList.remove('selected'));
+      // Add selection to clicked card
+      card.classList.add('selected');
+      // Update selected model
+      selectedModelId = card.dataset.model;
+      // Update display in panel
+      const name = card.querySelector('.model-name').textContent;
+      const size = card.querySelector('.model-size').textContent;
+      document.getElementById('selectedModelName').textContent = name;
+      document.getElementById('selectedModelSize').textContent = size;
+      // Update model bar on main page
+      document.getElementById('modelBarName').textContent = name;
+      document.getElementById('modelBarStatus').textContent = `Selected (${size}) - Click "Load" to start`;
+      document.getElementById('modelBarStatus').classList.remove('loaded');
+    };
+
+    // Toggle model panel
+    window.toggleModelPanel = function() {
+      const panel = document.getElementById('modelPanel');
+      const settingsPanel = document.getElementById('settingsPanel');
+      const compatPanel = document.getElementById('compatPanel');
+      const backdrop = document.getElementById('modalBackdrop');
+
+      if (panel.classList.contains('open')) {
+        panel.classList.remove('open');
+        backdrop.classList.remove('open');
+      } else {
+        panel.classList.add('open');
+        backdrop.classList.add('open');
+        settingsPanel.classList.remove('open');
+        compatPanel.classList.remove('open');
+      }
+    };
+
+    // Close all panels
+    window.closeAllPanels = function() {
+      document.getElementById('modelPanel').classList.remove('open');
+      document.getElementById('settingsPanel').classList.remove('open');
+      document.getElementById('compatPanel').classList.remove('open');
+      document.getElementById('modalBackdrop').classList.remove('open');
+    };
+
+    // Filter models by category
+    window.filterModels = function(filter) {
+      // Update active filter button
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.filter === filter);
+      });
+
+      // Show/hide model cards
+      document.querySelectorAll('.model-card').forEach(card => {
+        const tags = card.dataset.tags || '';
+        if (filter === 'all' || tags.includes(filter)) {
+          card.classList.remove('hidden');
+        } else {
+          card.classList.add('hidden');
+        }
+      });
+    };
+
+    // Check WebGPU support
+    async function checkWebGPU() {
+      const status = document.getElementById('status');
+      if (!navigator.gpu) {
+        status.textContent = 'WebGPU not supported in this browser';
+        status.className = 'error';
+        return false;
+      }
+
+      const adapter = await navigator.gpu.requestAdapter();
+      if (!adapter) {
+        status.textContent = 'No WebGPU adapter found. Enable GPU acceleration in chrome://settings/system';
+        status.className = 'error';
+        return false;
+      }
+
+      status.textContent = 'WebGPU ready. Select a model and click Load.';
+      status.className = 'ready';
+      return true;
+    }
+
+    // Check system compatibility
+    async function checkCompatibility() {
+      const lightEl = document.getElementById('compatLight');
+      const statusTextEl = document.getElementById('compatStatusText');
+      const webgpuEl = document.getElementById('compatWebGPU');
+      const gpuEl = document.getElementById('compatGPU');
+      const vramEl = document.getElementById('compatVRAM');
+      const ramEl = document.getElementById('compatRAM');
+      const platformEl = document.getElementById('compatPlatform');
+      const maxSizeEl = document.getElementById('compatMaxSize');
+      const modelsEl = document.getElementById('compatModels');
+
+      // Get platform info
+      compatData.platform = getPlatformInfo();
+      platformEl.textContent = compatData.platform;
+
+      // Get device memory
+      compatData.deviceMemory = navigator.deviceMemory || 0;
+      if (compatData.deviceMemory > 0) {
+        ramEl.textContent = compatData.deviceMemory + ' GB';
+      } else {
+        ramEl.textContent = 'Unknown';
+        ramEl.classList.add('warning');
+      }
+
+      // Check WebGPU support
+      if (!navigator.gpu) {
+        compatData.webgpuSupported = false;
+        compatData.status = 'unsupported';
+
+        webgpuEl.textContent = 'Not Supported';
+        webgpuEl.classList.add('error');
+        gpuEl.textContent = 'N/A';
+        gpuEl.classList.add('error');
+        vramEl.textContent = 'N/A';
+        vramEl.classList.add('error');
+
+        lightEl.className = 'compat-light red';
+        statusTextEl.className = 'compat-status-text red';
+        statusTextEl.textContent = 'Not Supported';
+
+        maxSizeEl.textContent = 'WebGPU is required. Please use Chrome 113+ or Edge 113+.';
+        modelsEl.innerHTML = '<span style="color: #ff4444; font-size: 11px;">No models available without WebGPU</span>';
+
+        return;
+      }
+
+      webgpuEl.textContent = 'Supported';
+      webgpuEl.classList.add('success');
+      compatData.webgpuSupported = true;
+
+      // Get GPU adapter
+      try {
+        const adapter = await navigator.gpu.requestAdapter();
+        if (!adapter) {
+          throw new Error('No adapter found');
+        }
+
+        // Get GPU info - try multiple methods for browser compatibility
+        let gpuName = 'Unknown GPU';
+        try {
+          // Modern browsers may have adapter.info directly
+          if (adapter.info) {
+            gpuName = adapter.info.device || adapter.info.description || adapter.info.vendor || 'Unknown GPU';
+          }
+          // Some browsers need requestAdapterInfo()
+          else if (typeof adapter.requestAdapterInfo === 'function') {
+            const info = await adapter.requestAdapterInfo();
+            gpuName = info.device || info.description || info.vendor || 'Unknown GPU';
+          }
+        } catch (infoError) {
+          console.log('Could not get adapter info:', infoError);
+          gpuName = 'GPU detected (info unavailable)';
+        }
+
+        compatData.gpuName = gpuName;
+        gpuEl.textContent = gpuName;
+        gpuEl.title = gpuName; // Show full name on hover
+
+        // Estimate VRAM from maxBufferSize
+        const limits = adapter.limits || {};
+        const maxBufferSize = limits.maxBufferSize || 0;
+        // maxBufferSize is typically ~1/4 of VRAM, so multiply by 4
+        // and convert to GB
+        compatData.estimatedVRAM = Math.round((maxBufferSize * 4) / (1024 * 1024 * 1024) * 10) / 10;
+
+        // Sanity check - if estimate seems too low, try alternative calculation
+        if (compatData.estimatedVRAM < 1) {
+          // Fallback: use device memory as a rough guide
+          compatData.estimatedVRAM = compatData.deviceMemory > 0 ?
+            Math.min(compatData.deviceMemory, 8) : 4; // Default to 4GB
+        }
+
+        vramEl.textContent = compatData.estimatedVRAM + ' GB (est.)';
+
+        // Determine status based on VRAM
+        if (compatData.estimatedVRAM >= 2) {
+          compatData.status = 'ready';
+          lightEl.className = 'compat-light green';
+          statusTextEl.className = 'compat-status-text green';
+          statusTextEl.textContent = 'Ready';
+        } else {
+          compatData.status = 'limited';
+          lightEl.className = 'compat-light yellow';
+          statusTextEl.className = 'compat-status-text yellow';
+          statusTextEl.textContent = 'Limited (Small Models Only)';
+          vramEl.classList.add('warning');
+        }
+
+        // Update recommendations
+        updateRecommendations();
+
+        // Mark model cards that may exceed VRAM
+        updateModelCardWarnings();
+
+      } catch (error) {
+        console.error('Compatibility check error:', error);
+        gpuEl.textContent = 'Error: ' + error.message;
+        gpuEl.classList.add('error');
+        vramEl.textContent = 'Unknown';
+        vramEl.classList.add('warning');
+
+        compatData.status = 'limited';
+        lightEl.className = 'compat-light yellow';
+        statusTextEl.className = 'compat-status-text yellow';
+        statusTextEl.textContent = 'Limited';
+
+        // Still allow usage with default recommendations
+        compatData.estimatedVRAM = 2;
+        updateRecommendations();
+      }
+    }
+
+    // Get platform/browser info
+    function getPlatformInfo() {
+      const ua = navigator.userAgent;
+      let os = 'Unknown OS';
+      let browser = 'Unknown Browser';
+
+      // Detect OS
+      if (ua.includes('Win')) os = 'Windows';
+      else if (ua.includes('Mac')) os = 'macOS';
+      else if (ua.includes('Linux')) os = 'Linux';
+      else if (ua.includes('Android')) os = 'Android';
+      else if (ua.includes('iOS') || ua.includes('iPhone') || ua.includes('iPad')) os = 'iOS';
+
+      // Detect browser
+      if (ua.includes('Chrome') && !ua.includes('Edg')) browser = 'Chrome';
+      else if (ua.includes('Edg')) browser = 'Edge';
+      else if (ua.includes('Firefox')) browser = 'Firefox';
+      else if (ua.includes('Safari') && !ua.includes('Chrome')) browser = 'Safari';
+
+      return `${os} / ${browser}`;
+    }
+
+    // Update model recommendations based on detected VRAM
+    function updateRecommendations() {
+      const maxSizeEl = document.getElementById('compatMaxSize');
+      const modelsEl = document.getElementById('compatModels');
+      const vram = compatData.estimatedVRAM;
+
+      // Determine max model size
+      let maxSizeText = '';
+      let recommendedModels = [];
+
+      if (vram >= 6) {
+        maxSizeText = 'Up to 8B parameters (~5-6GB models)';
+        recommendedModels = ['Qwen3-8B', 'Llama-3.1-8B', 'Gemma-2-9B', 'Phi-3.5-mini'];
+      } else if (vram >= 4) {
+        maxSizeText = 'Up to 7B parameters (~4-5GB models)';
+        recommendedModels = ['Qwen2.5-7B', 'DeepSeek-R1-Qwen-7B', 'Qwen3-4B', 'Phi-3.5-mini'];
+      } else if (vram >= 2) {
+        maxSizeText = 'Up to 3-4B parameters (~2-3GB models)';
+        recommendedModels = ['Phi-3.5-mini', 'Llama-3.2-3B', 'Gemma-2-2B', 'Qwen3-1.7B'];
+      } else if (vram >= 1) {
+        maxSizeText = 'Up to 1.5B parameters (~1GB models)';
+        recommendedModels = ['Llama-3.2-1B', 'Qwen2.5-1.5B', 'SmolLM2-1.7B', 'Qwen3-0.6B'];
+      } else {
+        maxSizeText = 'Tiny models only (~0.5GB or less)';
+        recommendedModels = ['SmolLM2-135M', 'SmolLM2-360M', 'Qwen3-0.6B'];
+      }
+
+      maxSizeEl.textContent = maxSizeText;
+
+      modelsEl.innerHTML = recommendedModels.map(model =>
+        `<span class="compat-model-chip">${model}</span>`
+      ).join('');
+    }
+
+    // Mark model cards that may exceed available VRAM
+    function updateModelCardWarnings() {
+      const vram = compatData.estimatedVRAM;
+      // Give 20% headroom for safety
+      const safeVRAM = vram * 0.8;
+
+      document.querySelectorAll('.model-card').forEach(card => {
+        const modelId = card.dataset.model;
+        const requiredVRAM = modelVRAMRequirements[modelId] || 0;
+
+        if (requiredVRAM > safeVRAM && vram < 8) {
+          card.classList.add('vram-warning');
+        } else {
+          card.classList.remove('vram-warning');
+        }
+      });
+    }
+
+    // Toggle compatibility panel
+    window.toggleCompatPanel = function() {
+      const panel = document.getElementById('compatPanel');
+      const settingsPanel = document.getElementById('settingsPanel');
+      const modelPanel = document.getElementById('modelPanel');
+      const backdrop = document.getElementById('modalBackdrop');
+
+      if (panel.classList.contains('open')) {
+        panel.classList.remove('open');
+        backdrop.classList.remove('open');
+      } else {
+        panel.classList.add('open');
+        backdrop.classList.add('open');
+        settingsPanel.classList.remove('open');
+        modelPanel.classList.remove('open');
+      }
+    };
+
+    // Toggle requirements section
+    window.toggleRequirements = function() {
+      const content = document.getElementById('reqContent');
+      const icon = document.getElementById('reqToggleIcon');
+
+      if (content.classList.contains('open')) {
+        content.classList.remove('open');
+        icon.textContent = '▶';
+      } else {
+        content.classList.add('open');
+        icon.textContent = '▼';
+      }
+    };
+
+    // Load model
+    window.loadModel = async function() {
+      const modelId = selectedModelId;
+      const status = document.getElementById('status');
+      const loadBtn = document.getElementById('loadBtn');
+      const loadBtnPanel = document.getElementById('loadBtnPanel');
+      const modelInfo = document.getElementById('modelInfo');
+      const modelBarStatus = document.getElementById('modelBarStatus');
+
+      loadBtn.disabled = true;
+      loadBtn.textContent = 'Loading...';
+      if (loadBtnPanel) {
+        loadBtnPanel.disabled = true;
+        loadBtnPanel.textContent = 'Loading...';
+      }
+      modelBarStatus.textContent = 'Loading...';
+      modelBarStatus.classList.remove('loaded');
+      status.className = 'loading';
+
+      try {
+        // Create engine with progress callback
+        engine = await webllm.CreateMLCEngine(modelId, {
+          initProgressCallback: (progress) => {
+            status.textContent = progress.text;
+            modelBarStatus.textContent = progress.text;
+            if (progress.progress) {
+              const pct = Math.round(progress.progress * 100);
+              status.textContent += ` (${pct}%)`;
+              modelBarStatus.textContent = `Loading... ${pct}%`;
+            }
+          }
+        });
+
+        status.textContent = `Model loaded: ${modelId}`;
+        status.className = 'ready';
+        modelBarStatus.textContent = 'Loaded and ready';
+        modelBarStatus.classList.add('loaded');
+
+        document.getElementById('prompt').disabled = false;
+        document.getElementById('sendBtn').disabled = false;
+        document.getElementById('clearBtn').disabled = false;
+
+        // Clear conversation history when loading a new model
+        conversationHistory = [];
+        updateContextCount();
+        updateMemoryStats();
+
+        // Show VRAM usage
+        const gpuMemory = await engine.runtimeStatsText();
+        modelInfo.textContent = gpuMemory;
+
+        addMessage('assistant', `Model "${modelId.split('-q')[0]}" loaded and ready! Ask me anything.`);
+
+        // Close model panel after successful load
+        document.getElementById('modelPanel').classList.remove('open');
+        document.getElementById('modalBackdrop').classList.remove('open');
+
+      } catch (error) {
+        status.textContent = `Error: ${error.message}`;
+        status.className = 'error';
+        modelBarStatus.textContent = 'Error loading model';
+        modelBarStatus.classList.remove('loaded');
+        console.error(error);
+      }
+
+      loadBtn.disabled = false;
+      loadBtn.textContent = 'Load';
+      if (loadBtnPanel) {
+        loadBtnPanel.disabled = false;
+        loadBtnPanel.textContent = 'Load Selected Model';
+      }
+    };
+
+    // Generate response
+    window.generate = async function() {
+      if (!engine || isGenerating) return;
+
+      const promptEl = document.getElementById('prompt');
+      const sendBtn = document.getElementById('sendBtn');
+      const userMessage = promptEl.value.trim();
+
+      if (!userMessage) return;
+
+      isGenerating = true;
+      sendBtn.disabled = true;
+      promptEl.value = '';
+
+      // Add user message
+      addMessage('user', userMessage);
+
+      // Create assistant message placeholder
+      const assistantMsg = addMessage('assistant', '');
+      const contentEl = assistantMsg.querySelector('.message-content');
+
+      try {
+        // Add user message to conversation history
+        conversationHistory.push({ role: "user", content: userMessage });
+
+        // Trim history if exceeds max
+        while (conversationHistory.length > settings.maxHistory) {
+          conversationHistory.shift();
+        }
+
+        updateContextCount();
+        updateMemoryStats();
+
+        // Build messages array with system prompt and full history
+        const systemPrompt = {
+          role: "system",
+          content: settings.systemPrompt
+        };
+        const messages = [
+          systemPrompt,
+          ...conversationHistory
+        ];
+
+        let fullResponse = '';
+        const startTime = performance.now();
+        let tokenCount = 0;
+
+        // Stream the response
+        const chunks = await engine.chat.completions.create({
+          messages,
+          temperature: settings.temperature,
+          max_tokens: settings.maxTokens,
+          top_p: settings.topP,
+          stream: true
+        });
+
+        for await (const chunk of chunks) {
+          const delta = chunk.choices[0]?.delta?.content || '';
+          fullResponse += delta;
+          contentEl.textContent = fullResponse;
+          tokenCount++;
+
+          // Auto-scroll
+          const container = document.getElementById('chatContainer');
+          container.scrollTop = container.scrollHeight;
+        }
+
+        // Update stats
+        const stats = await engine.runtimeStatsText();
+        const statsMatch = stats.match(/prefill: ([\d.]+) tok\/s.*decode: ([\d.]+) tok\/s/);
+        if (statsMatch) {
+          document.getElementById('prefillSpeed').textContent = statsMatch[1];
+          document.getElementById('decodeSpeed').textContent = statsMatch[2];
+        }
+        document.getElementById('tokenCount').textContent = tokenCount;
+
+        // Get VRAM
+        const vramMatch = stats.match(/(\d+\.?\d*) MB/);
+        if (vramMatch) {
+          document.getElementById('vramUsage').textContent = vramMatch[1] + ' MB';
+        }
+
+        // Add assistant response to conversation history
+        conversationHistory.push({ role: "assistant", content: fullResponse });
+        updateContextCount();
+        updateMemoryStats();
+
+      } catch (error) {
+        contentEl.textContent = `Error: ${error.message}`;
+        console.error(error);
+      }
+
+      isGenerating = false;
+      sendBtn.disabled = false;
+      promptEl.focus();
+    };
+
+    function addMessage(role, content) {
+      const container = document.getElementById('chatContainer');
+      const msg = document.createElement('div');
+      msg.className = `message ${role}`;
+
+      const label = document.createElement('div');
+      label.className = 'message-label';
+      label.textContent = role === 'user' ? 'You' : 'Assistant';
+
+      const contentDiv = document.createElement('div');
+      contentDiv.className = 'message-content';
+      contentDiv.textContent = content; // Safe: uses textContent, not innerHTML
+
+      msg.appendChild(label);
+      msg.appendChild(contentDiv);
+      container.appendChild(msg);
+      container.scrollTop = container.scrollHeight;
+      return msg;
+    }
+
+    function updateContextCount() {
+      document.getElementById('contextCount').textContent = conversationHistory.length;
+    }
+
+    // Update memory stats display
+    function updateMemoryStats() {
+      const messageCount = document.getElementById('memoryMessageCount');
+      const tokenEstimate = document.getElementById('memoryTokenEstimate');
+
+      if (messageCount) {
+        messageCount.textContent = conversationHistory.length;
+      }
+
+      if (tokenEstimate) {
+        // Rough estimate: ~4 chars per token on average
+        const totalChars = conversationHistory.reduce((sum, msg) => sum + msg.content.length, 0);
+        const systemChars = settings.systemPrompt.length;
+        const estimatedTokens = Math.round((totalChars + systemChars) / 4);
+        tokenEstimate.textContent = '~' + estimatedTokens;
+      }
+    }
+
+    // Clear chat history
+    window.clearChat = function() {
+      conversationHistory = [];
+      updateContextCount();
+      updateMemoryStats();
+
+      const container = document.getElementById('chatContainer');
+      container.innerHTML = '';
+      addMessage('assistant', 'Chat cleared. Start a new conversation!');
+    };
+
+    // Settings panel toggle
+    window.toggleSettings = function() {
+      const panel = document.getElementById('settingsPanel');
+      const compatPanel = document.getElementById('compatPanel');
+      const modelPanel = document.getElementById('modelPanel');
+      const backdrop = document.getElementById('modalBackdrop');
+
+      if (panel.classList.contains('open')) {
+        panel.classList.remove('open');
+        backdrop.classList.remove('open');
+      } else {
+        panel.classList.add('open');
+        backdrop.classList.add('open');
+        compatPanel.classList.remove('open');
+        modelPanel.classList.remove('open');
+      }
+    };
+
+    // Update settings from UI
+    window.updateMaxHistory = function() {
+      const slider = document.getElementById('maxHistorySlider');
+      const value = document.getElementById('maxHistoryValue');
+      settings.maxHistory = parseInt(slider.value);
+      value.textContent = slider.value;
+    };
+
+    window.updateTemperature = function() {
+      const slider = document.getElementById('temperatureSlider');
+      const value = document.getElementById('temperatureValue');
+      settings.temperature = parseFloat(slider.value);
+      value.textContent = slider.value;
+    };
+
+    window.updateMaxTokens = function() {
+      const slider = document.getElementById('maxTokensSlider');
+      const value = document.getElementById('maxTokensValue');
+      settings.maxTokens = parseInt(slider.value);
+      value.textContent = slider.value;
+    };
+
+    window.updateTopP = function() {
+      const slider = document.getElementById('topPSlider');
+      const value = document.getElementById('topPValue');
+      settings.topP = parseFloat(slider.value);
+      value.textContent = slider.value;
+    };
+
+    // System prompt handling
+    window.setSystemPreset = function(preset) {
+      const textarea = document.getElementById('systemPromptInput');
+      textarea.value = systemPresets[preset];
+      settings.systemPrompt = systemPresets[preset];
+    };
+
+    // Update system prompt from textarea
+    document.addEventListener('DOMContentLoaded', () => {
+      const textarea = document.getElementById('systemPromptInput');
+      if (textarea) {
+        textarea.addEventListener('input', () => {
+          settings.systemPrompt = textarea.value;
+        });
+      }
+    });
+
+    // Handle Enter key
+    document.getElementById('prompt').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        generate();
+      }
+    });
+
+    // Initialize
+    checkWebGPU();
+    checkCompatibility();
+  </script>
+</body>
+</html>
