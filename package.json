@@ -1,0 +1,61 @@
+{
+  "name": "local-ai-chat",
+  "version": "1.0.0",
+  "description": "Local AI Chat — Multi-backend AI chat with tool calling",
+  "main": "desktop/main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:mac": "electron-builder --mac",
+    "build:win": "electron-builder --win",
+    "build:linux": "electron-builder --linux",
+    "build:all": "electron-builder --mac --win --linux"
+  },
+  "build": {
+    "appId": "com.local-ai-chat.app",
+    "productName": "Local AI Chat",
+    "files": [
+      "index.html",
+      "js/**/*",
+      "lib/**/*",
+      "css/**/*",
+      "vendor/**/*",
+      "icons/**/*",
+      "tools/**/*",
+      "manifest.json",
+      "sw.js",
+      "desktop/**/*",
+      "!desktop/build/icon.iconset"
+    ],
+    "mac": {
+      "target": ["dmg", "zip"],
+      "icon": "desktop/build/icon.icns",
+      "category": "public.app-category.productivity",
+      "extraResources": [
+        { "from": "resources/ollama/darwin", "to": "ollama" }
+      ]
+    },
+    "win": {
+      "target": ["nsis"],
+      "icon": "desktop/build/icon.ico",
+      "extraResources": [
+        { "from": "resources/ollama/win32", "to": "ollama" }
+      ]
+    },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "icon": "desktop/build/icon.png",
+      "category": "Utility",
+      "extraResources": [
+        { "from": "resources/ollama/linux", "to": "ollama" }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  }
+}

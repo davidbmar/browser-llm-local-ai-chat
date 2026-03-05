@@ -1,0 +1,101 @@
+/* Reset, layout, dark theme, typography */
+* {
+  box-sizing: border-box;
+}
+body {
+  font-family: 'Lato', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: #1a1a2e;
+  color: #eee;
+  margin: 0;
+  padding: 20px;
+  min-height: 100vh;
+}
+.container {
+  max-width: 900px;
+  margin: 0 auto;
+}
+h1 {
+  color: #00d4ff;
+  margin-bottom: 0;
+}
+.subtitle {
+  color: #888;
+  margin-top: 0;
+  margin-bottom: 20px;
+}
+select, button {
+  padding: 10px 20px;
+  font-size: 16px;
+  font-family: inherit;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+select {
+  background: #2a2a4a;
+  color: #eee;
+  margin-right: 10px;
+}
+button {
+  background: #0067ea;
+  color: #fff;
+  font-weight: bold;
+}
+button:disabled {
+  background: #555;
+  color: #888;
+  cursor: not-allowed;
+}
+button:hover:not(:disabled) {
+  background: #0055c4;
+}
+.btn-small {
+  padding: 6px 12px;
+  font-size: 12px;
+  background: #3a3a5a;
+  color: #eee;
+}
+.btn-small:hover:not(:disabled) {
+  background: #4a4a6a;
+}
+.btn-danger {
+  background: #FF9E00;
+  color: #fff;
+}
+.btn-danger:hover:not(:disabled) {
+  background: #e08c00;
+}
+.btn-primary {
+  background: #0067ea;
+  color: #fff;
+}
+.btn-primary:hover:not(:disabled) {
+  background: #0055c4;
+}
+.btn-primary:disabled {
+  background: #555;
+  color: #888;
+  cursor: not-allowed;
+}
+/* Modal backdrop */
+@media (max-width: 600px) {
+  body {
+    padding: 10px;
+  }
+  h1 {
+    font-size: 1.2em;
+  }
+  .subtitle {
+    font-size: 12px;
+    margin-bottom: 10px;
+  }
+}
+/* Modal backdrop */
+.modal-backdrop {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0, 0, 0, 0.6);
+  z-index: 999;
+  display: none;
+}
+.modal-backdrop.open { display: block; }

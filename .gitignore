@@ -26,6 +26,18 @@ npm-debug.log*
 # Node modules (if any added later)
 node_modules/
 
-# Build output (if any added later)
+# Build output
 dist/
-build/
+/build/
+
+# Bundled Ollama binaries (downloaded by build script)
+resources/ollama/darwin/*
+resources/ollama/win32/*
+resources/ollama/linux/*
+!resources/ollama/*/.gitkeep
+
+# TLS certificates (mkcert)
+.cert/
+
+# Playwright test artifacts
+.playwright-mcp/
